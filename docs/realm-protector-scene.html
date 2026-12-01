@@ -1,0 +1,440 @@
+<title>Realm Protector Scene</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Chakra+Petch:wght@400;600&display=swap">
+<style>
+/* Layout: one wide game-screen frame, controls above it, a numbered key + design notes below. Single dark look (it's a game screen). */
+:root {
+  --bg: #0d1015;
+  --panel: #151a21;
+  --line: #262d37;
+  --fg: #dde3e8;
+  --muted: #8d97a3;
+  --gem: #5fffd0;
+  --infected: #ff4d9a;
+  --display: "Pixelify Sans", "Courier New", monospace;
+  --body: "Chakra Petch", system-ui, sans-serif;
+  color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 28px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 18px; }
+header { display: grid; gap: 4px; }
+.eyebrow { margin: 0; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--gem); }
+h1 { margin: 0; font-family: var(--display); font-weight: 700; font-size: clamp(30px, 5vw, 46px); line-height: 1.05; text-wrap: balance; }
+.lede { margin: 0; color: var(--muted); max-width: 65ch; }
+.controls { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { font: 600 13px var(--body); letter-spacing: .06em; text-transform: uppercase; background: var(--panel); color: var(--muted); border: 0; padding: 8px 14px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--gem); color: #06221a; }
+.seg button:focus-visible, .toggle input:focus-visible { outline: 2px solid var(--gem); outline-offset: 2px; }
+.toggle { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; cursor: pointer; }
+.toggle input { accent-color: var(--gem); width: 16px; height: 16px; }
+.frame { position: relative; margin: 0; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: #000; }
+canvas { display: block; width: 100%; height: auto; max-width: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
+.tag { position: absolute; transform: translate(-50%, calc(-100% - 6px)); display: inline-flex; gap: 5px; align-items: center; font: 600 clamp(9px, 1.15vw, 12px)/1.2 var(--body); color: #eafff8; background: rgba(6, 9, 13, .78); border: 1px solid rgba(95, 255, 208, .45); padding: 2px 6px; border-radius: 3px; white-space: nowrap; pointer-events: none; }
+.tag::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1px; height: 6px; background: rgba(95, 255, 208, .6); }
+.tag[hidden] { display: none; }
+.tag b { font-family: var(--display); color: var(--gem); }
+.tag.bad { border-color: rgba(255, 77, 154, .6); }
+.tag.bad b { color: var(--infected); }
+.tag.bad::after { background: rgba(255, 77, 154, .7); }
+@media (max-width: 640px) { .tag span { display: none; } .tag { padding: 1px 4px; } }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px 40px; }
+.notes > div { min-width: 0; }
+.about { border-left: 2px solid var(--gem); padding-left: 14px; }
+.about p { margin: 0; max-width: 72ch; }
+.about h2, .notes h2 { font-family: var(--display); font-weight: 500; font-size: 20px; margin: 0 0 8px; }
+.key { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.key li { display: grid; grid-template-columns: 26px 1fr; gap: 8px; }
+.key li b { font-family: var(--display); color: var(--gem); font-variant-numeric: tabular-nums; }
+.key li.bad b { color: var(--infected); }
+.key em { font-style: normal; color: var(--muted); }
+.notes p { margin: 0 0 10px; max-width: 65ch; }
+kbd { font: 600 12px var(--body); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--panel); }
+</style>
+
+<main class="wrap">
+  <header>
+    <p class="eyebrow">Scene mockup · Base camp, first nights</p>
+    <h1>Realm Protector</h1>
+    <p class="lede">The settlement around the crash dome, seen in the side view the player plays in. Switch the time of day to see how the scene changes when the infected come for the lifegem.</p>
+  </header>
+
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Time of day">
+      <button type="button" id="t-day" data-time="day" aria-pressed="false">Day</button>
+      <button type="button" id="t-dusk" data-time="dusk" aria-pressed="true">Dusk</button>
+      <button type="button" id="t-night" data-time="night" aria-pressed="false">Night</button>
+    </div>
+    <label class="toggle"><input type="checkbox" id="labels" checked> Show labels</label>
+  </div>
+
+  <figure class="frame">
+    <canvas id="scene" width="480" height="270" role="img" aria-label="Pixel-art side view of a sci-fi settlement on a riverbank: walls and turrets at both edges, a glass dome with a mortar on top in the center, the player riding a gorilla mech, colonists, holo-banner stands, a coin factory, and the reflection in the water below."></canvas>
+    <div id="tags"></div>
+  </figure>
+
+  <section class="notes">
+    <div>
+      <h2>In this scene</h2>
+      <ol class="key" id="key"></ol>
+    </div>
+    <div>
+      <h2>What the frame has to show</h2>
+      <p>The ground line sits just above the middle of the screen. Everything the player can buy or interact with stands on that one line. The water below mirrors it, so the bottom 40% of the screen costs no extra art.</p>
+      <p>Only things you can spend on or protect give off light: holo-stands, coins, factory windows and the lifegem. Players learn that glow means "drop money here."</p>
+      <p>At night everything else goes dark. The infected show up as glowing eyes at both walls, and the dome mortar fires over the walls at them.</p>
+      <p>Controls: <kbd>←</kbd> <kbd>→</kbd> move, <kbd>Shift</kbd> sprint, <kbd>↓</kbd> interact / drop coin.</p>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const W = 480, H = 270, G = 150, WT = G + 12; // G = ground line, WT = water top
+  const cv = document.getElementById('scene');
+  const ctx = cv.getContext('2d');
+  const L = document.createElement('canvas'); L.width = W; L.height = WT;
+  const lx = L.getContext('2d');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const R = (c, x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+  const rng = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const disc = (c, cx, cy, r, col) => { for (let dy = -r; dy <= r; dy++) { const hw = Math.floor(Math.sqrt(r * r - dy * dy)); R(c, cx - hw, cy + dy, hw * 2 + 1, 1, col); } };
+  // Sprites: lowercase keys = lit by the scene, uppercase = emissive (drawn after the darkness pass)
+  const spr = (c, rows, x, y, pal, em, flip) => rows.forEach((row, j) => {
+    for (let i = 0; i < row.length; i++) {
+      const k = row[i]; if (k === '.' || !pal[k]) continue;
+      if ((k === k.toUpperCase()) !== em) continue;
+      R(c, x + (flip ? row.length - 1 - i : i), y + j, 1, 1, pal[k]);
+    }
+  });
+
+  const PAL = {
+    day:   { sky: ['#8fa5ae', '#c9d0c6'], far: '#9aa8a2', mid: '#7d8c86', fog: [214, 220, 212], shade: null, glow: .15, water: [40, 58, 66], rain: 'rgba(235,240,240,.35)', planet: .35, stars: 0 },
+    dusk:  { sky: ['#2e2c45', '#b0727a'], far: '#5c4f62', mid: '#43394d', fog: [176, 130, 140], shade: 'rgba(70,40,80,.3)', glow: .6, water: [30, 24, 40], rain: 'rgba(220,200,215,.3)', planet: .7, stars: .3 },
+    night: { sky: ['#070b17', '#1b2438'], far: '#1d2536', mid: '#141a28', fog: [70, 90, 120], shade: 'rgba(4,8,24,.62)', glow: 1, water: [5, 8, 18], rain: 'rgba(150,170,200,.3)', planet: .9, stars: 1 }
+  };
+
+  // ---- sprites ----
+  const MECH = [
+    "......hhhhhhhh..........",
+    "....hhmmmmmmmmhh........",
+    "...hmmmmmmmmmmmmh.ddd...",
+    "..hmmmmmmmmmmmmmmdmmmd..",
+    "..mmmmmmmmmmCmmmmmmVVm..",
+    ".dmmmmmmmmmmmmmmmmmmmd..",
+    ".dmmmmddmmmmmmmmhmmdd...",
+    ".dmmmd..dmmmmmmhmm......",
+    "..dmmd...dmmmmmhmm......",
+    "..dmd.....ddddhmmm......",
+    "..dmd.........hmmd......",
+    "..dmd.........hmmd......",
+    "..dmmd........hmmd......",
+    ".dmmmd.......dhmmmd.....",
+    ".ddddd.......ddddddd...."];
+  const MECH_P = { h: '#9aa4b0', m: '#6b7480', d: '#454c56', C: '#ff9f43', V: '#5fd8ff' };
+  const RIDER = [
+    "..ww...L",
+    ".wVVw..k",
+    "..ss..sk",
+    ".sssss.k",
+    "zsssz...",
+    "z.ss...."];
+  const RIDER_P = { w: '#dfe3e6', V: '#5fd8ff', s: '#d0703c', z: '#7a2f3a', k: '#3a3f46', L: '#ffd36b' };
+  const PERSON = [".hh..", ".ff..", "bbbb.", "bbbbb", "bbbb.", ".bb..", ".pp..", ".p.p.", ".p.p.", "kk.kk"];
+  const BUILDER = { h: '#e0b04a', f: '#c99878', b: '#8a5a2b', p: '#3d4652', k: '#1d1d1d' };
+  const VILLAGER = { h: '#3a2a22', f: '#b98a6a', b: '#5b6b4a', p: '#4a4038', k: '#1d1d1d' };
+  const GUNNER = { h: '#3c434b', f: '#c99878', b: '#3e5a6e', p: '#2c343c', k: '#151515' };
+  const DRONE = ["...rrbb.....", "..rrrbbbd...", ".mmmmmmmmm..", "mmmmmmmmmmV.", ".dmmmmmmmd..", "..T.....T..."];
+  const DRONE_P = { m: '#8a8070', d: '#5a5246', r: '#a8443a', b: '#3e6a9a', V: '#ffcf66', T: '#5fd8ff' };
+  const INF = ["..dd.", ".dddE", ".dddd", "dddd.", "ddddd", ".ddd.", ".d.d.", ".d.d.", "dd.dd"];
+  const INF_P = { d: '#1c1a24', E: '#ff4d9a' };
+
+  // ---- fixed scatter (seeded so the scene is stable) ----
+  const r1 = rng(11);
+  const farBlobs = Array.from({ length: 40 }, (_, i) => ({ x: i * 12.5 + r1() * 8, y: G - 16 - r1() * 10, r: 8 + Math.floor(r1() * 7) }));
+  const midTrees = Array.from({ length: 8 }, () => ({ x: Math.floor(r1() * W), h: 20 + Math.floor(r1() * 22), r: 5 + Math.floor(r1() * 5) }));
+  const crystals = Array.from({ length: 6 }, () => ({ x: Math.floor(r1() * W), h: 16 + Math.floor(r1() * 18), w: 7 + Math.floor(r1() * 6) }));
+  const speck = Array.from({ length: 320 }, () => ({ x: Math.floor(r1() * W), y: G + 1 + Math.floor(r1() * 11), c: r1() < .5 ? '#3a2d21' : '#5c4935' }));
+  const ore = Array.from({ length: 22 }, () => ({ x: Math.floor(r1() * W), y: G + 2 + Math.floor(r1() * 9) }));
+  const stars = Array.from({ length: 70 }, () => ({ x: Math.floor(r1() * W), y: Math.floor(r1() * 110), p: r1() * 6 }));
+  const rain = Array.from({ length: 150 }, () => ({ x: r1() * W, y: r1() * H, s: 140 + r1() * 80 }));
+  const coins = [138, 162, 207, 270];
+
+  // ---- background ----
+  function sky(P, t) {
+    const g = ctx.createLinearGradient(0, 0, 0, G);
+    g.addColorStop(0, P.sky[0]); g.addColorStop(1, P.sky[1]);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, WT);
+    if (P.stars) stars.forEach(s => { const a = P.stars * (.4 + .6 * Math.abs(Math.sin(t * .8 + s.p))); R(ctx, s.x, s.y, 1, 1, `rgba(220,230,255,${a.toFixed(2)})`); });
+    // ringed planet
+    ctx.globalAlpha = P.planet;
+    const px = 360, py = 40;
+    disc(ctx, px, py, 12, '#c9b8d6');
+    R(ctx, px - 11, py - 3, 23, 2, '#b19fc4'); R(ctx, px - 10, py + 3, 21, 2, '#b19fc4');
+    for (let a = 0; a < Math.PI * 2; a += .025) {
+      const x = Math.cos(a) * 23, y = Math.sin(a) * 4;
+      if (y < 0 && Math.abs(x) < 12) continue; // ring passes behind the planet
+      R(ctx, px + x, py + y, 1, 1, '#e8dcef');
+    }
+    ctx.globalAlpha = 1;
+    // enemy super-weapon on the far horizon
+    const pulse = .25 + .2 * Math.sin(t * 3);
+    ctx.globalAlpha = pulse; R(ctx, 395, 0, 2, 74, '#ff5a6a'); ctx.globalAlpha = 1;
+    R(ctx, 393, 72, 6, G - 72, P.far); R(ctx, 389, 84, 14, 3, P.far); R(ctx, 391, 70, 10, 3, P.far);
+    R(ctx, 395, 72, 2, 2, '#ff8a95');
+    // far tree line + crash hill
+    R(ctx, 0, G - 14, W, 14, P.far);
+    farBlobs.forEach(b => disc(ctx, b.x, b.y, b.r, P.far));
+    disc(ctx, 86, G + 20, 44, P.mid);
+    // crashed ship on the hill
+    const s = '#3a3f4a', sh = '#59606c';
+    R(ctx, 64, 115, 34, 5, s); R(ctx, 70, 111, 22, 4, s); R(ctx, 86, 109, 8, 3, s); R(ctx, 60, 106, 5, 10, s);
+    R(ctx, 96, 118, 9, 3, s); R(ctx, 70, 111, 22, 1, sh); R(ctx, 64, 115, 34, 1, sh);
+    if (Math.sin(t * 4) > 0) R(ctx, 62, 107, 1, 1, '#ff5a6a');
+    // fog band
+    const fg = ctx.createLinearGradient(0, G - 50, 0, G);
+    const [fr, fgc, fb] = P.fog;
+    fg.addColorStop(0, `rgba(${fr},${fgc},${fb},0)`); fg.addColorStop(1, `rgba(${fr},${fgc},${fb},.45)`);
+    ctx.fillStyle = fg; ctx.fillRect(0, G - 50, W, 50);
+    // mid layer: alien mushroom trees + crystal spires
+    midTrees.forEach(m => { R(ctx, m.x, G - m.h, 3, m.h, P.mid); disc(ctx, m.x + 1, G - m.h, m.r, P.mid); });
+    crystals.forEach(c => { for (let i = 0; i < c.h; i++) { const w = Math.max(1, Math.round(i / c.h * c.w)); R(ctx, c.x - w / 2, G - c.h + i, w, 1, P.mid); } });
+  }
+
+  function smoke(c, sx, sy, t, n, col) {
+    for (let i = 0; i < n; i++) {
+      const age = ((reduce ? .5 : t * .35) + i / n) % 1;
+      disc(c, sx + age * 12 + Math.sin(age * 6 + i) * 2, sy - age * 34, Math.round(1 + age * 4), `rgba(${col},${((1 - age) * .3).toFixed(2)})`);
+    }
+  }
+
+  // ---- settlement (drawn to the object layer, then darkened) ----
+  function ground(c) {
+    R(c, 0, G, W, 12, '#4a3a2b');
+    speck.forEach(s => R(c, s.x, s.y, 1, 1, s.c));
+    R(c, 0, G, W, 1, '#6f8a4a');
+  }
+  function wall(c, x0, x1, seed) {
+    const r = rng(seed);
+    for (let x = x0; x < x1; x += 4) {
+      const h = 18 + Math.floor(r() * 7);
+      R(c, x, G - h, 3, h, '#5d6670'); R(c, x, G - h, 1, h, '#7c8794'); R(c, x, G - h, 3, 1, '#9aa4b0');
+    }
+    R(c, x0, G - 15, x1 - x0, 2, '#3f464e'); R(c, x0, G - 6, x1 - x0, 2, '#3f464e');
+  }
+  function turret(c, x, dir) {
+    R(c, x - 4, G - 30, 8, 30, '#4a525c'); R(c, x - 4, G - 30, 1, 30, '#6b7480');
+    for (let i = 0; i < 30; i += 6) R(c, x - 3, G - 30 + i, 6, 1, '#3c434b');
+    R(c, x - 7, G - 34, 14, 4, '#3c434b');
+    R(c, x - 3, G - 40, 7, 6, '#5d6670'); R(c, x - 3, G - 40, 7, 1, '#8d97a3');
+    R(c, dir < 0 ? x - 11 : x + 4, G - 38, 8, 2, '#2f353c');
+  }
+  function factory(c) {
+    R(c, 92, G - 22, 32, 22, '#4f4a44'); R(c, 92, G - 22, 32, 1, '#6e675e');
+    R(c, 90, G - 25, 36, 3, '#3a3632');
+    R(c, 115, G - 38, 6, 13, '#3a3632'); R(c, 114, G - 39, 8, 2, '#55504a');
+    R(c, 96, G - 16, 7, 6, '#2a2724'); R(c, 107, G - 16, 7, 6, '#2a2724');
+    R(c, 100, G - 7, 8, 7, '#2a2724');
+    R(c, 92, G - 4, 32, 1, '#3a3632');
+  }
+  function stand(c, x, kind) {
+    R(c, x, G - 36, 1, 36, '#3a3f46');
+    R(c, x - 7, G - 8, 18, 2, '#5a4a3a'); R(c, x - 6, G - 6, 1, 6, '#3e3226'); R(c, x + 9, G - 6, 1, 6, '#3e3226');
+    if (kind === 'tool') { R(c, x - 5, G - 11, 2, 3, '#8d97a3'); R(c, x - 2, G - 12, 1, 4, '#6b4a2b'); R(c, x + 2, G - 10, 4, 2, '#9aa4b0'); R(c, x + 7, G - 12, 1, 4, '#6b4a2b'); }
+    else { for (let i = 0; i < 3; i++) { R(c, x - 5 + i * 5, G - 13, 1, 5, '#2f353c'); R(c, x - 5 + i * 5, G - 13, 3, 1, '#2f353c'); } }
+  }
+  function dome(c) {
+    const cx = 240, r = 28, h = 24, base = G - 4;
+    R(c, cx - 33, base, 66, 4, '#4d555e'); R(c, cx - 33, base, 66, 1, '#7b8590');
+    const hwAt = y => Math.round(r * Math.sqrt(Math.max(0, 1 - (y / h) ** 2)));
+    for (let y = 0; y < h; y++) R(c, cx - hwAt(y), base - y - 1, hwAt(y) * 2, 1, '#26323b');
+    R(c, cx - 3, base - 6, 6, 6, '#5a636d');
+    for (let y = 0; y < h; y++) {
+      const a = hwAt(y), b = hwAt(y + 1), seg = Math.max(1, a - b);
+      R(c, cx - a, base - y - 1, seg, 1, '#a9bcc4'); R(c, cx + a - seg, base - y - 1, seg, 1, '#a9bcc4');
+      const k = Math.round(a * .45); R(c, cx - k, base - y - 1, 1, 1, '#5f7680'); R(c, cx + k, base - y - 1, 1, 1, '#5f7680');
+    }
+    R(c, cx - r + 1, base - 9, 2 * r - 2, 1, '#5f7680');
+    // mortar
+    const top = base - h;
+    R(c, cx - 7, top - 3, 14, 3, '#3c434b');
+    R(c, cx - 4, top - 7, 9, 4, '#555e68'); R(c, cx - 4, top - 7, 9, 1, '#7b8590');
+    for (let i = 0; i < 11; i++) R(c, cx + 3 + i, top - 8 - Math.round(i * .8), 3, 2, '#3c434b');
+  }
+
+  function objects(c, P, t, time) {
+    c.clearRect(0, 0, W, WT);
+    ground(c);
+    wall(c, 0, 58, 3); wall(c, 422, W, 9);
+    turret(c, 66, -1); turret(c, 413, 1);
+    factory(c);
+    stand(c, 150, 'tool'); stand(c, 323, 'gun');
+    dome(c);
+    const bob = reduce ? 0 : Math.round(Math.sin(t * 2.4));
+    spr(c, MECH, 172, G - 15 + bob, MECH_P, false);
+    spr(c, RIDER, 178, G - 20 + bob, RIDER_P, false);
+    spr(c, PERSON, 128, G - 10, BUILDER, false); R(c, 133, G - 7, 1, 4, '#6b4a2b'); R(c, 132, G - 8, 3, 1, '#9aa4b0');
+    spr(c, PERSON, 302, G - 10, VILLAGER, false);
+    spr(c, PERSON, 346, G - 10, GUNNER, false, true); R(c, 340, G - 7, 8, 1, '#2f353c');
+    const dbob = reduce ? 0 : Math.round(Math.sin(t * 3) * 1.5);
+    spr(c, DRONE, 278, G - 18 + dbob, DRONE_P, false);
+    if (time === 'night') infected(c, t, false);
+    if (P.shade) { c.globalCompositeOperation = 'source-atop'; R(c, 0, 0, W, WT, P.shade); c.globalCompositeOperation = 'source-over'; }
+  }
+
+  function infected(c, t, em) {
+    [6, 20, 36].forEach((x, i) => spr(c, INF, x + Math.round(Math.sin(t * 1.3 + i) * 2), G - 9 - (Math.sin(t * 6 + i) > .6 ? 1 : 0), INF_P, em));
+    [436, 450, 466].forEach((x, i) => spr(c, INF, x + Math.round(Math.sin(t * 1.1 + i) * 2), G - 9 - (Math.sin(t * 6 + i + 2) > .6 ? 1 : 0), INF_P, em, true));
+  }
+
+  // ---- lights (drawn after darkness so they stay bright) ----
+  function emissive(P, t, time) {
+    const c = ctx;
+    ore.forEach((o, i) => R(c, o.x, o.y, 1, 1, `rgba(79,227,193,${(.35 + .3 * Math.sin(t * 2 + i)).toFixed(2)})`));
+    c.globalAlpha = .45 + .15 * Math.sin(t * 9);
+    R(c, 0, G - 11, 58, 1, '#5fffd0'); R(c, 422, G - 11, 58, 1, '#5fffd0');
+    c.globalAlpha = 1;
+    R(c, 65, G - 41, 2, 1, '#ff8a5a'); R(c, 412, G - 41, 2, 1, '#ff8a5a');
+    const flick = .8 + .2 * Math.sin(t * 11);
+    c.globalAlpha = flick; R(c, 97, G - 15, 5, 4, '#ffcf66'); R(c, 108, G - 15, 5, 4, '#ffcf66'); c.globalAlpha = 1;
+    disc(c, 101, G - 28, 2, '#f2c94c');
+    [[150, 'tool'], [323, 'gun']].forEach(([x, kind]) => {
+      c.globalAlpha = .5 + .08 * Math.sin(t * 5 + x);
+      R(c, x + 1, G - 36, 11, 13, '#5fd8ff');
+      for (let i = 0; i < 11; i += 2) R(c, x + 1 + i, G - 23, 1, 1, '#5fd8ff');
+      c.globalAlpha = 1;
+      if (kind === 'tool') { R(c, x + 3, G - 33, 7, 2, '#effcff'); R(c, x + 6, G - 31, 2, 6, '#effcff'); }
+      else { R(c, x + 3, G - 32, 7, 2, '#effcff'); R(c, x + 3, G - 30, 2, 4, '#effcff'); R(c, x + 9, G - 33, 1, 1, '#effcff'); }
+    });
+    // lifegem
+    const gx = 240, gy = G - 17, ga = .75 + .25 * Math.sin(t * 2);
+    c.globalAlpha = ga;
+    [1, 3, 5, 3, 1].forEach((w, i) => R(c, gx - (w - 1) / 2 - .5, gy + i, w, 1, '#5fffd0'));
+    c.globalAlpha = 1;
+    R(c, gx - 1, gy + 1, 1, 1, '#e9fff8');
+    // dome glass sheen
+    c.globalAlpha = .18; for (let i = 0; i < 6; i++) R(c, 224 + i, G - 22 + i, 1, 3, '#d8f3ff'); c.globalAlpha = 1;
+    coins.forEach((x, i) => { R(c, x, G - 2, 2, 2, '#f2c94c'); if (Math.sin(t * 3 + i * 2) > .7) R(c, x, G - 2, 1, 1, '#fff6c8'); });
+    const bob = reduce ? 0 : Math.round(Math.sin(t * 2.4));
+    spr(c, MECH, 172, G - 15 + bob, MECH_P, true);
+    spr(c, RIDER, 178, G - 20 + bob, RIDER_P, true);
+    const dbob = reduce ? 0 : Math.round(Math.sin(t * 3) * 1.5);
+    spr(c, DRONE, 278, G - 18 + dbob, DRONE_P, true);
+    if (time === 'night') infected(c, t, true);
+  }
+
+  function glow(x, y, r, rgb, a) {
+    if (a <= 0) return;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  function glows(P, t, time) {
+    const k = P.glow;
+    ctx.globalCompositeOperation = 'lighter';
+    glow(240, G - 14, 34, '255,170,90', .35 * k);
+    glow(240, G - 15, 14, '95,255,208', (.45 + .15 * Math.sin(t * 2)) * k);
+    glow(185, G - 20, 16, '255,211,107', .5 * k);
+    glow(105, G - 13, 14, '255,207,102', .35 * k);
+    glow(156, G - 30, 12, '95,216,255', .35 * k); glow(329, G - 30, 12, '95,216,255', .35 * k);
+    glow(66, G - 41, 8, '255,138,90', .6 * k); glow(413, G - 41, 8, '255,138,90', .6 * k);
+    glow(396, 72, 10, '255,90,106', .5);
+    if (time === 'night') shell(t);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  function shell(t) {
+    const period = 2.8, p = ((reduce ? 1.2 : t) % period) / period, sx = 253, sy = G - 45, tx = 24, ty = G - 4;
+    const at = q => [sx + (tx - sx) * q, sy + (ty - sy) * q - Math.sin(Math.PI * q) * 70];
+    if (p < .8) {
+      const q = p / .8;
+      for (let i = 6; i >= 0; i--) { const qq = Math.max(0, q - i * .02); const [x, y] = at(qq); R(ctx, x, y, 2, 2, `rgba(255,200,120,${(1 - i / 7) * .8})`); }
+      const [x, y] = at(q); glow(x, y, 6, '255,190,110', .7);
+    } else {
+      const f = 1 - (p - .8) / .2; glow(tx, ty, 26, '255,150,80', .9 * f); glow(tx, ty, 8, '255,240,200', f);
+    }
+  }
+
+  function water(P, t) {
+    R(ctx, 0, WT, W, H - WT, `rgb(${P.water})`); // fills edge gaps left by the ripple shift
+    for (let r = 0; r < H - WT; r++) {
+      const off = reduce ? 0 : Math.round(Math.sin(r * .45 + t * 2.2) * (1 + r / 30));
+      ctx.drawImage(cv, 0, WT - 1 - r, W, 1, off, WT + r, W, 1);
+    }
+    const [a, b, c] = P.water;
+    const g = ctx.createLinearGradient(0, WT, 0, H);
+    g.addColorStop(0, `rgba(${a},${b},${c},.35)`); g.addColorStop(1, `rgba(${a},${b},${c},.85)`);
+    ctx.fillStyle = g; ctx.fillRect(0, WT, W, H - WT);
+    R(ctx, 0, WT, W, 1, 'rgba(0,0,0,.35)');
+    const rr = rng(reduce ? 5 : Math.floor(t * 5));
+    for (let i = 0; i < 90; i++) R(ctx, rr() * W, WT + 2 + rr() * (H - WT - 2), 2 + Math.floor(rr() * 4), 1, 'rgba(210,220,230,.22)');
+  }
+  function rainfall(P, t) {
+    rain.forEach(d => {
+      const y = (d.y + (reduce ? 0 : t * d.s)) % H, x = ((d.x - (reduce ? 0 : t * d.s * .25)) % W + W) % W;
+      R(ctx, x, y, 1, 2, P.rain); R(ctx, x - 1, y + 2, 1, 2, P.rain);
+    });
+  }
+
+  // ---- labels ----
+  const TAGS = [
+    { x: 28, y: G - 26, t: 'Holo-wall', n: 'Scrap palisade with an energy fence. Infected have to chew through it.' },
+    { x: 66, y: G - 44, t: 'Turret', n: 'Perimeter tower, manned by a recruited gunner.' },
+    { x: 112, y: G - 34, t: 'Coin factory', n: 'Turns materials into coins every morning.' },
+    { x: 156, y: G - 38, t: 'Tool stand', n: 'Drop a coin to buy a hammer. A colonist picks it up and becomes a builder.' },
+    { x: 186, y: G - 22, t: 'You + gorilla mech', n: 'The crashlanded traveler. Move, sprint, interact.' },
+    { x: 251, y: G - 40, t: 'Mortar cannon', n: 'Aim it from the dome at night. Fires over either wall.' },
+    { x: 240, y: G + 22, t: 'Dome + lifegem', n: 'Your base. If the gem is stolen, the run ends.', below: true },
+    { x: 284, y: G - 21, t: 'Pack-drone merchant', n: 'Drifts in by day and pays coins for hire.' },
+    { x: 329, y: G - 38, t: 'Weapon stand', n: 'Drop a coin for a blaster to arm a gunner.' },
+    { x: 70, y: 96, t: 'Your crashed ship', n: 'Story hook, always visible on the hill.' },
+    { x: 396, y: 66, t: 'The weapon', n: 'The super-weapon that shot you down. The portal bridges lead toward it.' },
+    { x: 28, y: G + 18, t: 'Infected', n: 'Night only. They come from both sides for the lifegem.', bad: true, night: true, below: true }
+  ];
+  const tagsEl = document.getElementById('tags'), keyEl = document.getElementById('key');
+  TAGS.forEach((d, i) => {
+    const el = document.createElement('div');
+    el.className = 'tag' + (d.bad ? ' bad' : '');
+    el.style.left = (d.x / W * 100) + '%'; el.style.top = (d.y / H * 100) + '%';
+    if (d.below) el.style.transform = 'translate(-50%, 6px)';
+    el.innerHTML = `<b>${i + 1}</b><span>${d.t}</span>`;
+    d.el = el; tagsEl.appendChild(el);
+    const li = document.createElement('li'); if (d.bad) li.className = 'bad';
+    li.innerHTML = `<b>${i + 1}</b><span><strong>${d.t}</strong> <em>${d.n}</em></span>`;
+    keyEl.appendChild(li);
+  });
+  const style = document.createElement('style');
+  style.textContent = '.tag[data-below]::after{top:auto;bottom:100%}';
+  document.head.appendChild(style);
+  TAGS.forEach(d => { if (d.below) d.el.dataset.below = ''; });
+
+  // ---- state + loop ----
+  let time = 'dusk';
+  const labels = document.getElementById('labels');
+  function syncTags() { TAGS.forEach(d => { d.el.hidden = !labels.checked || (d.night && time !== 'night'); }); }
+  labels.addEventListener('change', syncTags);
+  document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
+    time = b.dataset.time;
+    document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    syncTags(); if (reduce) frame(0);
+  }));
+
+  function frame(ms) {
+    const t = ms / 1000, P = PAL[time];
+    sky(P, t);
+    smoke(ctx, 80, 108, t, 7, '120,120,130');
+    objects(lx, P, t, time);
+    ctx.drawImage(L, 0, 0);
+    smoke(ctx, 118, G - 40, t, 6, '150,140,130');
+    emissive(P, t, time);
+    glows(P, t, time);
+    water(P, t);
+    rainfall(P, t);
+    if (!reduce) requestAnimationFrame(frame);
+  }
+  syncTags();
+  reduce ? frame(1200) : requestAnimationFrame(frame);
+})();
+</script>
